@@ -1,0 +1,398 @@
+<!-- Alerta flotante -->
+@if (mensajeError()) {
+  <div class="toast-error">
+    <span>⚠️ {{ mensajeError() }}</span>
+    <button (click)="mensajeError.set(null)">✕</button>
+  </div>
+}
+
+<!-- Navbar Superior -->
+<header class="navbar">
+  <div class="container nav-content">
+    <div class="brand" (click)="cambiarVista('tienda')">
+      <span class="brand-icon">☕</span>
+      <div>
+        <h1>Café de Barrio</h1>
+        <small>Tostaduría & Panadería Artesanal</small>
+      </div>
+    </div>
+
+    <nav class="nav-actions">
+      <button
+        class="nav-btn"
+        [class.active]="vistaActual() === 'tienda'"
+        (click)="cambiarVista('tienda')">
+        Carta & Pedidos
+      </button>
+      <button
+        class="nav-btn"
+        [class.active]="vistaActual() === 'admin'"
+        (click)="cambiarVista('admin')">
+        Panel Admin
+      </button>
+      @if (vistaActual() === 'tienda') {
+        <button class="cart-trigger" (click)="carritoAbierto.set(true)">
+          🛒 Carrito
+          @if (totalItemsCarrito() > 0) {
+            <span class="cart-badge">{{ totalItemsCarrito() }}</span>
+          }
+        </button>
+      }
+    </nav>
+  </div>
+</header>
+
+<!-- ==================== VISTA 1: TIENDA / CATÁLOGO ==================== -->
+@if (vistaActual() === 'tienda') {
+  <section class="hero">
+    <div class="container hero-inner">
+      <span class="hero-tag">Granos 100% Peruanos • Recién Pasado</span>
+      <h2>Tu pausa favorita del día, lista cuando llegues</h2>
+      <p>Pide tus cafés, bebidas frías y postres artesanales en línea sin hacer fila.</p>
+    </div>
+  </section>
+
+  <main class="container main-section">
+    <!-- Barra de búsqueda y filtros por categoría -->
+    <div class="toolbar">
+      <div class="category-pills">
+        <button
+          class="pill"
+          [class.active]="categoriaSeleccionada() === null"
+          (click)="categoriaSeleccionada.set(null)">
+          Todos
+        </button>
+        @for (cat of categorias(); track cat.id) {
+          <button
+            class="pill"
+            [class.active]="categoriaSeleccionada() === cat.id"
+            (click)="categoriaSeleccionada.set(cat.id)">
+            {{ cat.nombre }}
+          </button>
+        }
+      </div>
+
+      <div class="search-box">
+        <input
+          type="text"
+          placeholder="Buscar cappuccino, croissant..."
+          [ngModel]="busqueda()"
+          (ngModelChange)="busqueda.set($event)" />
+      </div>
+    </div>
+
+    <!-- Grilla de Productos -->
+    <div class="products-grid">
+      @for (prod of productosFiltrados(); track prod.id) {
+        <article class="product-card" [class.out-of-stock]="prod.stock === 0">
+          <div class="card-img-wrap">
+            <img [src]="prod.imagenUrl || 'https://unsplash.com'" [alt]="prod.nombre" />
+            <span class="cat-badge">{{ prod.categoria?.nombre }}</span>
+            @if (prod.stock === 0) {
+              <span class="stock-badge agotado">Agotado</span>
+            } @else if (prod.stock <= 5) {
+              <span class="stock-badge bajo">¡Últimos {{ prod.stock }}!</span>
+            } @else {
+              <span class="stock-badge ok">Stock: {{ prod.stock }}</span>
+            }
+          </div>
+
+          <div class="card-body">
+            <h3>{{ prod.nombre }}</h3>
+            <p class="desc">{{ prod.descripcion }}</p>
+            <div class="card-footer">
+              <span class="price">S/ {{ prod.precio | number:'1.2-2' }}</span>
+              <button
+                class="btn-add"
+                [disabled]="prod.stock === 0"
+                (click)="agregarAlCarrito(prod)">
+                {{ prod.stock === 0 ? 'Sin stock' : '+ Agregar' }}
+              </button>
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <div class="empty-state">
+          <p>No encontramos productos que coincidan con tu búsqueda.</p>
+        </div>
+      }
+    </div>
+  </main>
+}
+
+<!-- ==================== VISTA 2: PANEL ADMINISTRADOR ==================== -->
+@if (vistaActual() === 'admin') {
+  <main class="container main-section">
+    <div class="admin-header">
+      <div>
+        <h2>Panel de Administración</h2>
+        <p>Gestiona los pedidos entrantes y el inventario de Café de Barrio</p>
+      </div>
+      <div class="admin-tabs">
+        <button
+          class="pill"
+          [class.active]="tabAdmin() === 'pedidos'"
+          (click)="tabAdmin.set('pedidos')">
+          📋 Pedidos ({{ pedidos().length }})
+        </button>
+        <button
+          class="pill"
+          [class.active]="tabAdmin() === 'productos'"
+          (click)="tabAdmin.set('productos')">
+          🥐 Productos ({{ productosAdmin().length }})
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab Pedidos -->
+    @if (tabAdmin() === 'pedidos') {
+      <div class="orders-list">
+        @for (ped of pedidos(); track ped.id) {
+          <div class="order-card">
+            <div class="order-top">
+              <div>
+                <span class="order-id">Pedido #{{ ped.id }}</span>
+                <strong class="order-client">{{ ped.clienteNombre }}</strong>
+                <span class="order-phone">📱 {{ ped.clienteCelular }}</span>
+                <span class="delivery-tag">{{ ped.metodoEntrega }}</span>
+              </div>
+              <span class="status-pill" [attr.data-status]="ped.estado">{{ ped.estado }}</span>
+            </div>
+
+            @if (ped.direccion) {
+              <p class="order-meta">📍 Dirección: {{ ped.direccion }}</p>
+            }
+            @if (ped.notas) {
+              <p class="order-meta">📝 Notas: {{ ped.notas }}</p>
+            }
+
+            <div class="order-items">
+              @for (det of ped.detalles; track det.id) {
+                <div class="order-item-row">
+                  <span>{{ det.cantidad }}x {{ det.producto.nombre }}</span>
+                  <span>S/ {{ det.subtotal | number:'1.2-2' }}</span>
+                </div>
+              }
+            </div>
+
+            <div class="order-bottom">
+              <div class="order-total">Total: <strong>S/ {{ ped.total | number:'1.2-2' }}</strong></div>
+              <div class="status-actions">
+                <button class="btn-sm" (click)="cambiarEstadoPedido(ped, 'EN_PREPARACION')">Preparar</button>
+                <button class="btn-sm" (click)="cambiarEstadoPedido(ped, 'LISTO')">Listo</button>
+                <button class="btn-sm success" (click)="cambiarEstadoPedido(ped, 'ENTREGADO')">Entregado</button>
+                <button class="btn-sm danger" (click)="cambiarEstadoPedido(ped, 'CANCELADO')">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        } @empty {
+          <div class="empty-state">Aún no hay pedidos registrados.</div>
+        }
+      </div>
+    }
+
+    <!-- Tab Productos -->
+    @if (tabAdmin() === 'productos') {
+      <div class="admin-products-bar">
+        <button class="btn-primary" (click)="abrirModalNuevoProducto()">+ Nuevo Producto</button>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Categoría</th>
+              <th>Precio</th>
+              <th>Stock</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of productosAdmin(); track p.id) {
+              <tr>
+                <td>
+                  <div class="prod-cell">
+                    <img [src]="p.imagenUrl" [alt]="p.nombre" />
+                    <div>
+                      <strong>{{ p.nombre }}</strong>
+                      <small>{{ p.descripcion }}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ p.categoria?.nombre }}</td>
+                <td><strong>S/ {{ p.precio | number:'1.2-2' }}</strong></td>
+                <td>
+                  <span [class.low-stock-text]="p.stock <= 5">{{ p.stock }} unid.</span>
+                </td>
+                <td>
+                  <span class="badge-active" [class.inactive]="!p.activo">
+                    {{ p.activo ? 'Activo' : 'Oculto' }}
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <button class="btn-sm" (click)="abrirModalEditarProducto(p)">Editar</button>
+                  @if (p.activo) {
+                    <button class="btn-sm danger" (click)="desactivarProducto(p)">Ocultar</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </main>
+}
+
+<!-- ==================== DRAWER CARRITO & CHECKOUT ==================== -->
+@if (carritoAbierto()) {
+  <div class="drawer-backdrop" (click)="carritoAbierto.set(false)">
+    <aside class="cart-drawer" (click)="$event.stopPropagation()">
+      <div class="drawer-header">
+        <h3>Tu Pedido</h3>
+        <button type="button" class="close-btn" (click)="carritoAbierto.set(false)">✕</button>
+      </div>
+
+      @if (pedidoConfirmado()) {
+        <div class="order-success-box">
+          <div class="check-circle">✓</div>
+          <h4>¡Pedido #{{ pedidoConfirmado()!.id }} Confirmado!</h4>
+          <p>Gracias <strong>{{ pedidoConfirmado()!.clienteNombre }}</strong>, ya estamos preparando tu orden.</p>
+          <div class="summary-ticket">
+            <p><strong>Modalidad:</strong> {{ pedidoConfirmado()!.metodoEntrega }}</p>
+            <p><strong>Total pagado:</strong> S/ {{ pedidoConfirmado()!.total | number:'1.2-2' }}</p>
+            <p><strong>Estado:</strong> {{ pedidoConfirmado()!.estado }}</p>
+          </div>
+          <button type="button" class="btn-primary full-width" (click)="pedidoConfirmado.set(null); carritoAbierto.set(false)">
+            Volver a la carta
+          </button>
+        </div>
+      } @else {
+        <div class="drawer-body">
+          @if (carrito().length === 0) {
+            <div class="empty-cart">
+              <span>☕</span>
+              <h4>Tu carrito está vacío</h4>
+              <p>Agrega un café o postre de nuestra carta para empezar.</p>
+            </div>
+          } @else {
+            @for (item of carrito(); track item.producto.id) {
+              <div class="cart-item">
+                <img [src]="item.producto.imagenUrl" [alt]="item.producto.nombre" />
+                <div class="cart-item-info">
+                  <strong>{{ item.producto.nombre }}</strong>
+                  <span>S/ {{ item.producto.precio | number:'1.2-2' }} c/u</span>
+                  <div class="qty-controls">
+                    <button type="button" (click)="actualizarCantidad(item.producto.id!, -1)">−</button>
+                    <span>{{ item.cantidad }}</span>
+                    <button type="button" (click)="actualizarCantidad(item.producto.id!, 1)">+</button>
+                  </div>
+                </div>
+                <div class="cart-item-right">
+                  <strong>S/ {{ (item.producto.precio * item.cantidad) | number:'1.2-2' }}</strong>
+                  <button type="button" class="remove-link" (click)="eliminarDelCarrito(item.producto.id!)">Quitar</button>
+                </div>
+              </div>
+            }
+
+            <div class="checkout-form">
+              <h4>Datos para tu pedido</h4>
+              <input type="text" placeholder="Tu nombre completo *" [(ngModel)]="clienteNombre" />
+              <input type="tel" placeholder="Celular / WhatsApp *" [(ngModel)]="clienteCelular" />
+
+              <div class="delivery-toggle">
+                <button
+                  type="button"
+                  [class.selected]="metodoEntrega === 'RECOJO'"
+                  (click)="metodoEntrega = 'RECOJO'">
+                  🏪 Recojo en tienda
+                </button>
+                <button
+                  type="button"
+                  [class.selected]="metodoEntrega === 'DELIVERY'"
+                  (click)="metodoEntrega = 'DELIVERY'">
+                  🛵 Delivery
+                </button>
+              </div>
+
+              @if (metodoEntrega === 'DELIVERY') {
+                <input type="text" placeholder="Dirección exacta de entrega *" [(ngModel)]="direccion" />
+              }
+
+              <textarea rows="2" placeholder="Notas (ej. sin azúcar, leche deslactosada...)" [(ngModel)]="notas"></textarea>
+            </div>
+          }
+        </div>
+
+        @if (carrito().length > 0) {
+          <div class="drawer-footer">
+            <div class="total-row">
+              <span>Total a pagar</span>
+              <strong>S/ {{ totalMontoCarrito() | number:'1.2-2' }}</strong>
+            </div>
+            <button
+              type="button"
+              class="btn-primary full-width"
+              [disabled]="enviandoPedido()"
+              (click)="confirmarPedido()">
+              {{ enviandoPedido() ? 'Procesando...' : 'Confirmar Pedido' }}
+            </button>
+          </div>
+        }
+      }
+    </aside>
+  </div>
+}
+
+<!-- ==================== MODAL NUEVO / EDITAR PRODUCTO ==================== -->
+@if (modalProductoAbierto()) {
+  <div class="drawer-backdrop" (click)="modalProductoAbierto.set(false)">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="drawer-header">
+        <h3>{{ editandoProductoId() ? 'Editar Producto' : 'Nuevo Producto' }}</h3>
+        <button type="button" class="close-btn" (click)="modalProductoAbierto.set(false)">✕</button>
+      </div>
+
+      <div class="modal-form">
+        <label>Nombre del producto</label>
+        <input type="text" [(ngModel)]="formProducto.nombre" placeholder="Ej. Latte Vainilla" />
+
+        <label>Descripción</label>
+        <textarea rows="2" [(ngModel)]="formProducto.descripcion" placeholder="Ingredientes o presentación"></textarea>
+
+        <div class="form-row-2">
+          <div>
+            <label>Precio (S/)</label>
+            <input type="number" step="0.50" [(ngModel)]="formProducto.precio" />
+          </div>
+          <div>
+            <label>Stock disponible</label>
+            <input type="number" [(ngModel)]="formProducto.stock" />
+          </div>
+        </div>
+
+        <label>Categoría</label>
+        <select [(ngModel)]="formProducto.categoriaId">
+          @for (cat of categorias(); track cat.id) {
+            <option [value]="cat.id">{{ cat.nombre }}</option>
+          }
+        </select>
+
+        <label>URL de imagen</label>
+        <input type="text" [(ngModel)]="formProducto.imagenUrl" placeholder="https://..." />
+
+        <label class="checkbox-row">
+          <input type="checkbox" [(ngModel)]="formProducto.activo" />
+          <span>Producto visible en la carta</span>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-sm" (click)="modalProductoAbierto.set(false)">Cancelar</button>
+          <button type="button" class="btn-primary" (click)="guardarProductoAdmin()">Guardar Producto</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

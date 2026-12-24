@@ -1,0 +1,8 @@
+﻿node_modules/
+target/
+.angular/
+dist/
+*.zip
+*.rar
+.DS_Store
+Thumbs.db
