@@ -8,7 +8,7 @@ import { Categoria, Pedido, PedidoRequest, Producto } from '../models/cafe.model
 })
 export class CafeService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:8080/api';
+  private apiUrl = 'https://cafe-barrio-api.onrender.com/api';
 
   // Categorías
   getCategorias(): Observable<Categoria[]> {
